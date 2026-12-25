@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="midnight">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NOVA AI — Local AI Voice Assistant</title>
+  <link rel="icon" type="image/svg+xml" href="/static/assets/nova-orb.svg" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <!-- Ambient Background Mesh -->
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="ambient-glow ambient-glow-1"></div>
+    <div class="ambient-glow ambient-glow-2"></div>
+    <div class="ambient-grid"></div>
+  </div>
+
+  <div class="app-shell">
+    <!-- Mobile Backdrop -->
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <a href="#chat" class="brand" data-nav="chat">
+          <div class="brand-orb">
+            <img src="/static/assets/nova-orb.svg" alt="NOVA AI" />
+          </div>
+          <div class="brand-text">
+            <span class="brand-name">NOVA AI</span>
+            <span class="brand-tag">Local Intelligence</span>
+          </div>
+        </a>
+        <button class="icon-btn mobile-only" id="closeSidebarBtn" aria-label="Close sidebar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <button class="new-chat-btn" id="newChatBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+        <span>New Conversation</span>
+      </button>
+
+      <nav class="sidebar-nav" aria-label="Main navigation">
+        <button class="nav-item active" data-page="chat">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span>AI Chat</span>
+        </button>
+        <button class="nav-item" data-page="voice">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+          <span>Voice Assistant</span>
+          <span class="nav-badge">Live</span>
+        </button>
+        <button class="nav-item" data-page="history">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span>Chat History</span>
+        </button>
+        <button class="nav-item" data-page="settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Settings</span>
+        </button>
+        <button class="nav-item" data-page="about">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+          <span>About NOVA</span>
+        </button>
+      </nav>
+
+      <!-- Recent Chats in Sidebar -->
+      <div class="sidebar-section">
+        <div class="sidebar-section-header">
+          <span>Recent Chats</span>
+          <button class="mini-link" id="viewAllHistoryBtn">View all</button>
+        </div>
+        <div class="recent-chats" id="recentChatsList">
+          <div class="recent-empty">No conversations yet</div>
+        </div>
+      </div>
+
+      <!-- Status Footer -->
+      <div class="sidebar-footer">
+        <div class="status-card" id="sidebarStatusCard" title="Click to refresh system status">
+          <span class="status-dot offline" id="ollamaStatusDot"></span>
+          <div class="status-meta">
+            <div class="status-title" id="sidebarModelLabel">qwen2.5:3b</div>
+            <div class="status-sub" id="sidebarStatusText">Checking local AI…</div>
+          </div>
+          <svg class="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="main-content">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn mobile-only" id="openSidebarBtn" aria-label="Open sidebar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <div class="topbar-title-group">
+            <h1 class="topbar-title" id="topbarTitle">AI Chat</h1>
+            <span class="topbar-subtitle" id="topbarSubtitle">Private • Local Ollama • Multilingual</span>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <div class="lang-switch" role="group" aria-label="Language selector">
+            <button class="lang-pill active" data-lang="auto">Auto</button>
+            <button class="lang-pill" data-lang="en">EN</button>
+            <button class="lang-pill" data-lang="hi">हिन्दी</button>
+            <button class="lang-pill" data-lang="te">తెలుగు</button>
+          </div>
+          <button class="stop-speak-pill hidden" id="globalStopSpeakBtn" title="Stop audio playback">
+            <span class="pulse-bar"></span>
+            <span class="pulse-bar"></span>
+            <span class="pulse-bar"></span>
+            <span>Stop Speaking</span>
+          </button>
+          <div class="gpu-chip" id="gpuChip" title="Local GPU status">
+            <span class="chip-dot"></span>
+            <span id="gpuChipText">GPU</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- PAGE 1: AI Chat -->
+      <section class="page active" id="page-chat">
+        <div class="chat-container">
+          <!-- Chat Scroll Area -->
+          <div class="chat-messages" id="chatMessages">
+            <!-- Welcome Screen (shown when chat is empty) -->
+            <div class="welcome-screen" id="welcomeScreen">
+              <div class="hero-orb-wrap">
+                <div class="nova-orb size-md" data-state="idle" id="chatHeroOrb">
+                  <div class="orb-ring orb-ring-1"></div>
+                  <div class="orb-ring orb-ring-2"></div>
+                  <div class="orb-core"></div>
+                  <div class="orb-shine"></div>
+                </div>
+              </div>
+              <h2 class="welcome-heading">Hello, I'm <span class="gradient-text">NOVA AI</span></h2>
+              <p class="welcome-copy">
+                Your private, local-first AI voice assistant running on your GPU via Ollama, Whisper &amp; Piper TTS.
+                Ask anything in <strong>English</strong>, <strong>हिन्दी</strong>, or <strong>తెలుగు</strong>.
+              </p>
+
+              <div class="starter-grid">
+                <button class="starter-card" data-prompt="Explain async/await in Python with a clean practical example.">
+                  <span class="starter-icon">⚡</span>
+                  <div class="starter-title">Explain Python Async</div>
+                  <div class="starter-sub">With clean code examples</div>
+                </button>
+                <button class="starter-card" data-prompt="How do transformers work in modern AI? Explain simply with an analogy.">
+                  <span class="starter-icon">🧠</span>
+                  <div class="starter-title">AI &amp; Research</div>
+                  <div class="starter-sub">Simple visual intuition</div>
+                </button>
+                <button class="starter-card" data-prompt="नमस्ते NOVA! कृपया मशीन लर्निंग क्या है, इसे आसान हिंदी में समझाइए।">
+                  <span class="starter-icon">🇮🇳</span>
+                  <div class="starter-title">हिन्दी में पूछें</div>
+                  <div class="starter-sub">मशीन लर्निंग को सरल भाषा में जानें</div>
+                </button>
+                <button class="starter-card" data-prompt="నమస్కారం NOVA! ఆర్టిఫిషియల్ ఇంటెలిజెన్స్ గురించి సులభమైన తెలుగులో వివరించండి.">
+                  <span class="starter-icon">✨</span>
+                  <div class="starter-title">తెలుగులో అడగండి</div>
+                  <div class="starter-sub">AI గురించి సులభంగా తెలుసుకోండి</div>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Voice Recording Bar (inside chat composer) -->
+          <div class="recording-banner hidden" id="chatRecordingBanner">
+            <div class="rec-indicator">
+              <span class="rec-dot"></span>
+              <span id="chatRecordingLabel">Listening…</span>
+            </div>
+            <div class="mini-wave" id="chatMiniWave">
+              <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+            </div>
+            <button class="btn-ghost-sm" id="chatCancelRecBtn">Cancel</button>
+            <button class="btn-primary-sm" id="chatStopRecBtn">Send Voice</button>
+          </div>
+
+          <!-- Chat Composer -->
+          <div class="composer-wrap">
+            <div class="composer">
+              <button class="composer-icon-btn" id="chatMicBtn" title="Voice input (Whisper STT)" aria-label="Record voice message">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+              </button>
+              <textarea
+                id="chatInput"
+                rows="1"
+                placeholder="Ask NOVA anything in English, Hindi, or Telugu…"
+                maxlength="12000"
+              ></textarea>
+              <button class="composer-send-btn" id="sendChatBtn" title="Send message" aria-label="Send message">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+              </button>
+            </div>
+            <div class="composer-hint">
+              <span>Press <kbd>Enter</kbd> to send • <kbd>Shift + Enter</kbd> for new line</span>
+              <span id="activeModelHint">Model: qwen2.5:3b</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PAGE 2: Voice Assistant -->
+      <section class="page" id="page-voice">
+        <div class="voice-studio">
+          <div class="voice-status-badge" id="voiceStateBadge">
+            <span class="voice-state-dot"></span>
+            <span id="voiceStateText">Ready to listen</span>
+          </div>
+
+          <div class="voice-orb-stage">
+            <div class="nova-orb size-lg" data-state="idle" id="voiceStudioOrb">
+              <div class="orb-ring orb-ring-1"></div>
+              <div class="orb-ring orb-ring-2"></div>
+              <div class="orb-ring orb-ring-3"></div>
+              <div class="orb-core"></div>
+              <div class="orb-shine"></div>
+            </div>
+          </div>
+
+          <div class="waveform-panel">
+            <canvas id="voiceWaveformCanvas" width="760" height="120"></canvas>
+          </div>
+
+          <div class="voice-controls">
+            <button class="voice-secondary-btn" id="voiceStopSpeakBtn" disabled title="Stop speaking">
+              <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+              <span>Stop Audio</span>
+            </button>
+
+            <button class="voice-mic-master" id="voiceMasterMicBtn" aria-label="Toggle voice recording">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+            </button>
+
+            <button class="voice-secondary-btn" id="voiceReplayBtn" disabled title="Replay last AI response">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+              <span>Replay</span>
+            </button>
+          </div>
+
+          <p class="voice-hint" id="voiceHintText">Tap the glowing microphone and speak in English, Hindi, or Telugu</p>
+
+          <div class="voice-transcript-grid">
+            <div class="glass-card voice-caption-card">
+              <div class="caption-label">You said (Whisper STT)</div>
+              <div class="caption-body" id="voiceUserTranscript">Waiting for your voice input…</div>
+            </div>
+            <div class="glass-card voice-caption-card">
+              <div class="caption-label">
+                <span>NOVA AI Response</span>
+                <span class="tts-engine-pill" id="voiceEngineLabel">Piper TTS</span>
+              </div>
+              <div class="caption-body" id="voiceAssistantCaption">Responses will appear and speak here automatically.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PAGE 3: Chat History -->
+      <section class="page" id="page-history">
+        <div class="page-inner">
+          <div class="page-header-row">
+            <div>
+              <h2 class="page-heading">Chat History</h2>
+              <p class="page-desc">Search, rename, revisit, or manage all conversations stored locally in SQLite.</p>
+            </div>
+            <div class="header-actions">
+              <button class="btn-danger-outline" id="historyClearAllBtn">Clear All</button>
+              <button class="btn-primary" id="historyNewChatBtn">+ New Chat</button>
+            </div>
+          </div>
+
+          <div class="search-bar-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="search" id="historySearchInput" placeholder="Search conversations by title or message content…" />
+            <span class="search-count" id="historyCountLabel">0 chats</span>
+          </div>
+
+          <div class="history-grid" id="historyGrid"></div>
+        </div>
+      </section>
+
+      <!-- PAGE 4: Settings -->
+      <section class="page" id="page-settings">
+        <div class="page-inner">
+          <div class="page-header-row">
+            <div>
+              <h2 class="page-heading">Settings</h2>
+              <p class="page-desc">Customize your local AI model, Piper voice, speech speed, language, and theme.</p>
+            </div>
+            <button class="btn-primary" id="saveSettingsBtn">Save Settings</button>
+          </div>
+
+          <div class="settings-grid">
+            <!-- AI Model Card -->
+            <div class="glass-card settings-card">
+              <div class="card-title-row">
+                <h3>AI Model (Ollama)</h3>
+                <span class="status-pill" id="settingsOllamaBadge">Checking…</span>
+              </div>
+              <div class="form-group">
+                <label for="settingModelSelect">Active Model</label>
+                <select id="settingModelSelect"></select>
+                <small class="form-hint">Recommended for RTX 4050 6GB VRAM: <code>qwen2.5:3b</code></small>
+              </div>
+              <div class="form-group">
+                <label for="settingTempRange">Creativity (Temperature): <strong id="settingTempValue">0.7</strong></label>
+                <input type="range" id="settingTempRange" min="0" max="1.5" step="0.1" value="0.7" />
+              </div>
+            </div>
+
+            <!-- Voice & TTS Card -->
+            <div class="glass-card settings-card">
+              <div class="card-title-row">
+                <h3>Voice &amp; Speech (Piper TTS)</h3>
+                <span class="status-pill" id="settingsPiperBadge">Checking…</span>
+              </div>
+              <div class="form-group">
+                <label for="settingVoiceSelect">Voice Model</label>
+                <select id="settingVoiceSelect"></select>
+                <small class="form-hint">Place downloaded <code>.onnx</code> + <code>.onnx.json</code> files inside <code>models/voices/</code>.</small>
+              </div>
+              <div class="form-group">
+                <label for="settingSpeedRange">Speech Speed: <strong id="settingSpeedValue">1.0x</strong></label>
+                <input type="range" id="settingSpeedRange" min="0.5" max="2.0" step="0.05" value="1.0" />
+              </div>
+              <button class="btn-secondary-sm" id="testVoiceBtn">Test Voice</button>
+            </div>
+
+            <!-- Language & Behavior Card -->
+            <div class="glass-card settings-card">
+              <h3>Language &amp; Assistant Behavior</h3>
+              <div class="form-group">
+                <label for="settingLanguageSelect">Preferred Language</label>
+                <select id="settingLanguageSelect">
+                  <option value="auto">Auto Detect (English / Hindi / Telugu)</option>
+                  <option value="en">English</option>
+                  <option value="hi">Hindi (हिन्दी)</option>
+                  <option value="te">Telugu (తెలుగు)</option>
+                </select>
+              </div>
+              <label class="toggle-row">
+                <div>
+                  <span class="toggle-title">Auto-speak AI replies</span>
+                  <span class="toggle-sub">Read responses aloud in AI Chat automatically</span>
+                </div>
+                <input type="checkbox" id="settingAutoSpeak" />
+                <span class="toggle-slider"></span>
+              </label>
+              <label class="toggle-row">
+                <div>
+                  <span class="toggle-title">Browser Speech Fallback</span>
+                  <span class="toggle-sub">Use built-in Web Speech voice if Piper voice models aren't installed yet</span>
+                </div>
+                <input type="checkbox" id="settingBrowserFallback" checked />
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+
+            <!-- Theme & Storage Card -->
+            <div class="glass-card settings-card">
+              <h3>Appearance &amp; Data</h3>
+              <div class="form-group">
+                <label>Theme Palette</label>
+                <div class="theme-picker" id="themePicker">
+                  <button class="theme-swatch active" data-theme-choice="midnight">
+                    <span class="swatch-preview swatch-midnight"></span>
+                    <span>Midnight Navy</span>
+                  </button>
+                  <button class="theme-swatch" data-theme-choice="nebula">
+                    <span class="swatch-preview swatch-nebula"></span>
+                    <span>Nebula Purple</span>
+                  </button>
+                  <button class="theme-swatch" data-theme-choice="obsidian">
+                    <span class="swatch-preview swatch-obsidian"></span>
+                    <span>Obsidian Dark</span>
+                  </button>
+                </div>
+              </div>
+              <div class="danger-zone">
+                <div>
+                  <div class="toggle-title">Clear Conversation History</div>
+                  <div class="toggle-sub">Permanently delete all saved chats from SQLite</div>
+                </div>
+                <button class="btn-danger-outline" id="settingsClearHistoryBtn">Clear All</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Local System Diagnostics -->
+          <div class="glass-card diagnostics-card">
+            <div class="card-title-row">
+              <h3>Local Hardware &amp; Services Health</h3>
+              <button class="btn-secondary-sm" id="refreshHealthBtn">Refresh Status</button>
+            </div>
+            <div class="diag-grid" id="diagnosticsGrid">
+              <div class="diag-item"><span class="diag-label">Ollama</span><span class="diag-value" id="diagOllama">…</span></div>
+              <div class="diag-item"><span class="diag-label">Whisper STT</span><span class="diag-value" id="diagWhisper">…</span></div>
+              <div class="diag-item"><span class="diag-label">Piper TTS</span><span class="diag-value" id="diagPiper">…</span></div>
+              <div class="diag-item"><span class="diag-label">GPU</span><span class="diag-value" id="diagGpu">…</span></div>
+              <div class="diag-item"><span class="diag-label">Database</span><span class="diag-value" id="diagDb">…</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PAGE 5: About NOVA AI -->
+      <section class="page" id="page-about">
+        <div class="page-inner">
+          <div class="about-hero glass-card">
+            <div class="nova-orb size-sm" data-state="idle">
+              <div class="orb-ring orb-ring-1"></div>
+              <div class="orb-ring orb-ring-2"></div>
+              <div class="orb-core"></div>
+            </div>
+            <div>
+              <h2 class="page-heading">About <span class="gradient-text">NOVA AI</span></h2>
+              <p class="page-desc">
+                NOVA AI is a 100% local, privacy-first personal AI voice assistant designed to run smoothly on consumer GPUs
+                like the NVIDIA RTX 4050 (6GB VRAM) with zero paid API keys and zero cloud telemetry.
+              </p>
+            </div>
+          </div>
+
+          <div class="about-grid">
+            <div class="glass-card feature-tile">
+              <div class="feature-icon">🔒</div>
+              <h3>100% Private &amp; Local</h3>
+              <p>All chat history, voice recordings, and model inferences stay strictly on your Windows 11 computer.</p>
+            </div>
+            <div class="glass-card feature-tile">
+              <div class="feature-icon">🚀</div>
+              <h3>GPU Accelerated</h3>
+              <p>Optimized for NVIDIA RTX 4050 6GB VRAM using Qwen 2.5 3B via Ollama and INT8/FP16 faster-whisper.</p>
+            </div>
+            <div class="glass-card feature-tile">
+              <div class="feature-icon">🌐</div>
+              <h3>English, Hindi &amp; Telugu</h3>
+              <p>Ask questions by typing or speaking naturally across English, हिन्दी, and తెలుగు with context memory.</p>
+            </div>
+            <div class="glass-card feature-tile">
+              <div class="feature-icon">🎙️</div>
+              <h3>Full Voice Loop</h3>
+              <p>Speak into your mic → Whisper transcribes → Qwen 2.5 thinks → Piper TTS responds in natural audio.</p>
+            </div>
+          </div>
+
+          <div class="glass-card stack-card">
+            <h3>Local Architecture Pipeline</h3>
+            <div class="arch-flow">
+              <div class="arch-node"><span>🎤</span><strong>Browser UI</strong><small>HTML5 / CSS3 / JS</small></div>
+              <div class="arch-arrow">→</div>
+              <div class="arch-node"><span>⚡</span><strong>FastAPI</strong><small>Async Python Server</small></div>
+              <div class="arch-arrow">→</div>
+              <div class="arch-node"><span>🎧</span><strong>Whisper STT</strong><small>Local Speech-to-Text</small></div>
+              <div class="arch-arrow">→</div>
+              <div class="arch-node"><span>🧠</span><strong>Ollama</strong><small>Qwen 2.5 3B LLM</small></div>
+              <div class="arch-arrow">→</div>
+              <div class="arch-node"><span>🔊</span><strong>Piper TTS</strong><small>Neural Voice Output</small></div>
+            </div>
+          </div>
+
+          <div class="glass-card stack-card">
+            <h3>Quick PowerShell Commands</h3>
+            <pre class="code-snippet"><code># Install and run Qwen 2.5 3B locally
+ollama pull qwen2.5:3b
+
+# Start NOVA AI server
+python -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload</code></pre>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Rename Modal -->
+  <div class="modal-overlay hidden" id="renameModal">
+    <div class="modal-card">
+      <h3>Rename Conversation</h3>
+      <input type="text" id="renameInput" maxlength="120" placeholder="Enter new conversation title" />
+      <div class="modal-actions">
+        <button class="btn-ghost-sm" id="cancelRenameBtn">Cancel</button>
+        <button class="btn-primary-sm" id="confirmRenameBtn">Save Title</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm Clear Modal -->
+  <div class="modal-overlay hidden" id="confirmModal">
+    <div class="modal-card">
+      <h3 id="confirmModalTitle">Confirm Action</h3>
+      <p id="confirmModalBody">Are you sure you want to continue?</p>
+      <div class="modal-actions">
+        <button class="btn-ghost-sm" id="cancelConfirmBtn">Cancel</button>
+        <button class="btn-danger" id="acceptConfirmBtn">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

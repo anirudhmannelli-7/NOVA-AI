@@ -1,0 +1,32 @@
+# Python virtual environments & bytecode
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Environment variables & secrets (NEVER commit API keys!)
+.env
+.env.*
+!.env.example
+
+# Local SQLite database & WAL files
+data/*.db
+data/*.db-wal
+data/*.db-shm
+
+# Temporary uploaded audio recordings
+uploads/*
+!uploads/.gitkeep
+
+# Local Piper TTS voice model binaries
+models/voices/*.onnx
+models/voices/*.onnx.json
+models/piper/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
