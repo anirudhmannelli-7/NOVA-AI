@@ -417,7 +417,7 @@ class Database:
             "voice": settings.DEFAULT_VOICE,
             "speech_speed": settings.DEFAULT_SPEECH_SPEED,
             "language": "auto",
-            "theme": "midnight",
+            "theme": "glossy",
             "auto_speak": False,
             "temperature": 0.7,
             "browser_tts_fallback": True,

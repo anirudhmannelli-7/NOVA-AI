@@ -25,7 +25,7 @@
       voice: "en_US-lessac-medium",
       speech_speed: 1.0,
       language: "auto",
-      theme: "midnight",
+      theme: "glossy",
       auto_speak: false,
       temperature: 0.7,
       browser_tts_fallback: true,
@@ -274,7 +274,7 @@
   }
 
   function applyTheme(theme) {
-    const valid = ["midnight", "nebula", "obsidian"].includes(theme) ? theme : "midnight";
+    const valid = ["glossy", "midnight", "nebula", "obsidian"].includes(theme) ? theme : "glossy";
     document.documentElement.setAttribute("data-theme", valid);
     state.settings.theme = valid;
     document.querySelectorAll(".theme-swatch").forEach((btn) => {
@@ -700,7 +700,7 @@
     if (msg.role === "user") {
       avatar.textContent = "Y";
     } else {
-      avatar.innerHTML = `<img src="/static/assets/nova-orb.svg" alt="NOVA" />`;
+      avatar.innerHTML = `<img src="/static/assets/nova-logo.jpg" alt="NOVA" />`;
     }
 
     const wrap = document.createElement("div");

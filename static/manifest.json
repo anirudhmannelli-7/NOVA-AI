@@ -1,0 +1,24 @@
+{
+  "name": "NOVA AI — Intelligent Voice Assistant",
+  "short_name": "NOVA AI",
+  "description": "Futuristic AI voice & chat assistant with multilingual support (English, Hindi, Telugu).",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#04060e",
+  "theme_color": "#060a18",
+  "icons": [
+    {
+      "src": "/static/assets/nova-logo.jpg",
+      "sizes": "1024x1024",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/static/assets/nova-orb.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

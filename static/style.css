@@ -202,6 +202,7 @@ button, input, select, textarea {
   width: 100%;
   height: 100%;
   display: block;
+  object-fit: cover;
 }
 
 .brand-text {
@@ -1887,4 +1888,97 @@ input[type="range"] {
   .welcome-heading { font-size: 25px; }
   .about-hero { flex-direction: column; text-align: center; }
   .composer-hint span:first-child { display: none; }
+}
+
+/* ================================================================
+   DARK GLOSSY THEME (Preserves full-site wallpaper unchanged)
+   ================================================================ */
+html[data-theme="glossy"] {
+  --bg-base: #04060d;
+  --bg-surface: rgba(7, 10, 20, 0.56);
+  --bg-elevated: rgba(10, 14, 28, 0.78);
+  --bg-card: linear-gradient(155deg, rgba(255, 255, 255, 0.085) 0%, rgba(9, 13, 28, 0.58) 42%, rgba(5, 8, 18, 0.72) 100%);
+  --bg-card-hover: linear-gradient(155deg, rgba(255, 255, 255, 0.12) 0%, rgba(16, 24, 48, 0.68) 45%, rgba(8, 12, 26, 0.8) 100%);
+  --bg-input: rgba(6, 10, 22, 0.64);
+  --border: rgba(255, 255, 255, 0.14);
+  --border-strong: rgba(125, 211, 252, 0.42);
+  --accent-blue: #38bdf8;
+  --accent-indigo: #6366f1;
+  --accent-purple: #a855f7;
+  --accent-gradient: linear-gradient(135deg, #22d3ee 0%, #6366f1 52%, #a855f7 100%);
+}
+
+html[data-theme="glossy"] .sidebar {
+  background: linear-gradient(180deg, rgba(18, 26, 48, 0.54) 0%, rgba(6, 9, 20, 0.66) 100%);
+  backdrop-filter: blur(26px) saturate(160%);
+  -webkit-backdrop-filter: blur(26px) saturate(160%);
+  border-right: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.06), 12px 0 38px rgba(0, 0, 0, 0.35);
+}
+
+html[data-theme="glossy"] .topbar {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.065) 0%, rgba(6, 9, 20, 0.46) 100%);
+  backdrop-filter: blur(22px) saturate(155%);
+  -webkit-backdrop-filter: blur(22px) saturate(155%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 8px 28px rgba(0, 0, 0, 0.28);
+}
+
+html[data-theme="glossy"] .glass-card,
+html[data-theme="glossy"] .starter-card,
+html[data-theme="glossy"] .history-card,
+html[data-theme="glossy"] .waveform-panel,
+html[data-theme="glossy"] .status-card,
+html[data-theme="glossy"] .user-profile-card {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.09) 0%, rgba(8, 12, 26, 0.56) 38%, rgba(4, 7, 16, 0.72) 100%);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.35),
+    0 14px 36px rgba(0, 0, 0, 0.42);
+}
+
+html[data-theme="glossy"] .msg-row.assistant .msg-bubble {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.08) 0%, rgba(9, 14, 30, 0.7) 48%, rgba(5, 8, 18, 0.82) 100%);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 10px 28px rgba(0, 0, 0, 0.38);
+}
+
+html[data-theme="glossy"] .msg-row.user .msg-bubble {
+  background: linear-gradient(135deg, rgba(34, 211, 238, 0.24) 0%, rgba(99, 102, 241, 0.36) 50%, rgba(168, 85, 247, 0.38) 100%);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 10px 26px rgba(0, 0, 0, 0.34);
+}
+
+html[data-theme="glossy"] .composer {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(6, 10, 22, 0.72) 100%);
+  backdrop-filter: blur(26px) saturate(165%);
+  -webkit-backdrop-filter: blur(26px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.17);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 16px 42px rgba(0, 0, 0, 0.48);
+}
+
+html[data-theme="glossy"] .new-chat-btn,
+html[data-theme="glossy"] .btn-primary,
+html[data-theme="glossy"] .composer-send-btn,
+html[data-theme="glossy"] .voice-mic-master {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    0 8px 28px rgba(56, 189, 248, 0.32),
+    0 4px 18px rgba(139, 92, 246, 0.34);
+}
+
+.swatch-glossy {
+  background: linear-gradient(160deg, rgba(255,255,255,0.42) 0%, #0b1124 38%, #04060d 72%, #6366f1 100%);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.theme-picker {
+  grid-template-columns: repeat(2, 1fr);
 }

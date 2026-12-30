@@ -254,6 +254,14 @@ def _user_scope(user: Optional[dict[str, Any]]) -> Optional[str]:
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 
+@app.get("/sw.js", include_in_schema=False)
+async def serve_service_worker():
+    sw_path = STATIC_DIR / "sw.js"
+    if not sw_path.is_file():
+        raise HTTPException(status_code=404, detail="Service worker not found.")
+    return FileResponse(str(sw_path), media_type="application/javascript")
+
+
 @app.get("/", include_in_schema=False)
 @app.get("/login", include_in_schema=False)
 @app.get("/signup", include_in_schema=False)

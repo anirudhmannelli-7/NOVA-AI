@@ -1,10 +1,16 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="midnight">
+<html lang="en" data-theme="glossy">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#060a18" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="NOVA AI" />
   <title>NOVA AI — Intelligent AI Voice Assistant</title>
-  <link rel="icon" type="image/svg+xml" href="/static/assets/nova-orb.svg" />
+  <link rel="manifest" href="/static/manifest.json" />
+  <link rel="icon" type="image/jpeg" href="/static/assets/nova-logo.jpg" />
+  <link rel="apple-touch-icon" href="/static/assets/nova-logo.jpg" />
   <link rel="stylesheet" href="/static/style.css" />
   <link rel="stylesheet" href="/static/auth.css" />
 </head>
@@ -32,7 +38,7 @@
       <section class="auth-hero" aria-label="NOVA AI overview">
         <div class="auth-brand-row">
           <div class="auth-logo-glow">
-            <img src="/static/assets/nova-orb.svg" alt="NOVA AI logo" />
+            <img src="/static/assets/nova-logo.jpg" alt="NOVA AI logo" />
           </div>
           <div>
             <div class="auth-brand-name">NOVA AI</div>
@@ -100,7 +106,7 @@
         <div class="auth-card">
           <div class="auth-card-mobile-brand">
             <div class="auth-logo-glow" style="width:40px;height:40px;border-radius:12px;">
-              <img src="/static/assets/nova-orb.svg" alt="NOVA AI" style="width:26px;height:26px;" />
+              <img src="/static/assets/nova-logo.jpg" alt="NOVA AI" style="width:36px;height:36px;border-radius:10px;object-fit:cover;" />
             </div>
             <span class="auth-brand-name" style="font-size:19px;">NOVA AI</span>
           </div>
@@ -362,7 +368,7 @@
       <div class="sidebar-header">
         <a href="#chat" class="brand" data-nav="chat">
           <div class="brand-orb">
-            <img src="/static/assets/nova-orb.svg" alt="NOVA AI" />
+            <img src="/static/assets/nova-logo.jpg" alt="NOVA AI" />
           </div>
           <div class="brand-text">
             <span class="brand-name">NOVA AI</span>
@@ -700,7 +706,11 @@
               <div class="form-group">
                 <label>Theme Palette</label>
                 <div class="theme-picker" id="themePicker">
-                  <button class="theme-swatch active" data-theme-choice="midnight">
+                  <button class="theme-swatch active" data-theme-choice="glossy">
+                    <span class="swatch-preview swatch-glossy"></span>
+                    <span>Dark Glossy</span>
+                  </button>
+                  <button class="theme-swatch" data-theme-choice="midnight">
                     <span class="swatch-preview swatch-midnight"></span>
                     <span>Midnight Navy</span>
                   </button>
@@ -839,5 +849,12 @@ python -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload</code></pre>
 
   <script src="/static/auth.js"></script>
   <script src="/static/app.js"></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/sw.js").catch(() => {});
+      });
+    }
+  </script>
 </body>
 </html>

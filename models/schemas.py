@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field, field_validator
 
 
 LanguageCode = Literal["auto", "en", "hi", "te"]
-ThemeMode = Literal["midnight", "nebula", "obsidian"]
+ThemeMode = Literal["glossy", "midnight", "nebula", "obsidian"]
 
 
 class ChatRequest(BaseModel):
