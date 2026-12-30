@@ -1142,7 +1142,13 @@
             for (let i = 0; i < ev.results.length; i++) {
               text += ev.results[i][0].transcript + " ";
             }
-            state._liveTranscript = text.trim();
+            const nextText = text.trim();
+            if (nextText && nextText !== state._liveTranscript) {
+              state._liveTranscript = nextText;
+              state._speechActive = true;
+              clearTimeout(state._speechPulseTimer);
+              state._speechPulseTimer = setTimeout(() => { state._speechActive = false; }, 350);
+            }
             if (mode === "voice" && state._liveTranscript) {
               $("voiceUserTranscript").textContent = state._liveTranscript;
             }
@@ -1180,13 +1186,96 @@
 
       recorder.start();
       updateRecordingUI(mode);
-      setOrbState("listening");
+      setOrbState("listening", "Listening… speak now");
       if (mode === "voice") startWaveformLoop();
+      startAutoSilenceDetector(mode);
     } catch (err) {
       cleanupAudioStream();
       showToast(`Microphone error: ${err.message}`, "error");
       setOrbState("idle");
     }
+  }
+
+  function startAutoSilenceDetector(mode) {
+    stopAutoSilenceDetector();
+    if (!state.analyser) return;
+
+    const buffer = new Uint8Array(state.analyser.fftSize);
+    const startedAt = performance.now();
+    let hasSpoken = false;
+    let firstSpeechAt = 0;
+    let lastSpeechAt = startedAt;
+    let noiseFloor = 0.01;
+    let calibratedSamples = 0;
+
+    const SILENCE_MS = 1400;      // Auto-send after 1.4s pause once user finishes speaking
+    const MIN_SPEECH_MS = 280;    // Ignore tiny clicks/bumps
+    const NO_SPEECH_TIMEOUT = 12000;
+
+    const updateStatus = (text) => {
+      if (mode === "voice") {
+        $("voiceStateText").textContent = text;
+        $("voiceHintText").textContent = text;
+      } else {
+        const lbl = $("chatRecordingLabel");
+        if (lbl) lbl.textContent = text;
+      }
+    };
+
+    state._vadTimer = setInterval(() => {
+      if (!state.analyser || !state.mediaRecorder || state.mediaRecorder.state !== "recording") {
+        stopAutoSilenceDetector();
+        return;
+      }
+
+      state.analyser.getByteTimeDomainData(buffer);
+      let sumSquares = 0;
+      for (let i = 0; i < buffer.length; i++) {
+        const sample = (buffer[i] - 128) / 128;
+        sumSquares += sample * sample;
+      }
+      const rms = Math.sqrt(sumSquares / buffer.length);
+      const now = performance.now();
+
+      // Quick baseline ambient noise calibration during first ~300ms
+      if (!hasSpoken && calibratedSamples < 5) {
+        noiseFloor = Math.max(noiseFloor, rms);
+        calibratedSamples++;
+      }
+
+      const speechThreshold = Math.max(0.028, Math.min(0.12, noiseFloor * 2.2));
+      const speechDetected = rms >= speechThreshold || Boolean(state._speechActive);
+
+      if (speechDetected) {
+        if (!hasSpoken) {
+          hasSpoken = true;
+          firstSpeechAt = now;
+          updateStatus("Hearing you… keep speaking");
+        }
+        lastSpeechAt = now;
+      } else if (hasSpoken) {
+        const spokenDuration = lastSpeechAt - firstSpeechAt;
+        const silentFor = now - lastSpeechAt;
+        if (spokenDuration >= MIN_SPEECH_MS && silentFor >= SILENCE_MS) {
+          updateStatus("Got it! Generating answer…");
+          stopAutoSilenceDetector();
+          stopRecording(false);
+          return;
+        }
+      } else if (now - startedAt >= NO_SPEECH_TIMEOUT) {
+        stopAutoSilenceDetector();
+        showToast("Didn't hear any speech — tap the mic to try again.", "info", 2800);
+        stopRecording(true);
+      }
+    }, 60);
+  }
+
+  function stopAutoSilenceDetector() {
+    if (state._vadTimer) {
+      clearInterval(state._vadTimer);
+      state._vadTimer = null;
+    }
+    state._speechActive = false;
   }
 
   function stopRecording(cancel = false) {
@@ -1201,6 +1290,11 @@
   }
 
   function cleanupAudioStream() {
+    stopAutoSilenceDetector();
+    if (state._speechPulseTimer) {
+      clearTimeout(state._speechPulseTimer);
+      state._speechPulseTimer = null;
+    }
     if (state._speechRec) {
       try { state._speechRec.stop(); } catch {}
       state._speechRec = null;
@@ -1222,10 +1316,13 @@
     $("chatMicBtn").classList.toggle("recording", mode === "chat");
     $("chatRecordingBanner").classList.toggle("hidden", mode !== "chat");
     $("voiceMasterMicBtn").classList.toggle("recording", mode === "voice");
+    if (mode === "chat") {
+      $("chatRecordingLabel").textContent = "Listening… speak now (auto-sends when you pause)";
+    }
     if (mode === "voice") {
-      $("voiceHintText").textContent = "Listening… Tap the microphone again to send to NOVA AI";
+      $("voiceHintText").textContent = "Listening… just speak, NOVA will answer automatically when you pause";
     } else {
-      $("voiceHintText").textContent = "Tap the glowing microphone and speak in English, Hindi, or Telugu";
+      $("voiceHintText").textContent = "Tap the glowing microphone once — speak and NOVA answers automatically";
     }
   }
 

@@ -516,17 +516,17 @@
             </div>
           </div>
 
-          <!-- Voice Recording Bar (inside chat composer) -->
+          <!-- Voice Recording Bar (auto-sends when you finish speaking) -->
           <div class="recording-banner hidden" id="chatRecordingBanner">
             <div class="rec-indicator">
               <span class="rec-dot"></span>
-              <span id="chatRecordingLabel">Listening…</span>
+              <span id="chatRecordingLabel">Listening… speak now (auto-sends when you pause)</span>
             </div>
             <div class="mini-wave" id="chatMiniWave">
               <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
             </div>
             <button class="btn-ghost-sm" id="chatCancelRecBtn">Cancel</button>
-            <button class="btn-primary-sm" id="chatStopRecBtn">Send Voice</button>
+            <button class="btn-primary-sm hidden" id="chatStopRecBtn" aria-hidden="true">Send Voice</button>
           </div>
 
           <!-- Chat Composer -->
