@@ -515,13 +515,23 @@
     if (logoutBtn) logoutBtn.addEventListener("click", logout);
   }
 
+  async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await fetch(url, { credentials: "same-origin", ...options, signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async function init(callbacks = {}) {
     state.onAuthenticated = callbacks.onAuthenticated || null;
     state.onLoggedOut = callbacks.onLoggedOut || null;
     bindAuthUI();
 
     try {
-      const cfgRes = await fetch("/api/auth/config", { credentials: "same-origin" });
+      const cfgRes = await fetchWithTimeout("/api/auth/config", {}, 15000);
       if (cfgRes.ok) {
         state.config = await cfgRes.json();
       }
@@ -572,7 +582,7 @@
 
     // Verify existing HttpOnly session cookie
     try {
-      const meRes = await fetch("/api/auth/me", { credentials: "same-origin" });
+      const meRes = await fetchWithTimeout("/api/auth/me", {}, 15000);
       if (meRes.ok) {
         const me = await meRes.json();
         if (me.authenticated && me.user) {

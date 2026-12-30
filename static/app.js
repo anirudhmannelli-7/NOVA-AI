@@ -1008,6 +1008,25 @@
       .slice(0, 2400);
   }
 
+  function selectBestBrowserVoice(langTag) {
+    if (!window.speechSynthesis) return null;
+    const voices = window.speechSynthesis.getVoices() || [];
+    if (!voices.length) return null;
+    const prefix = (langTag || "en-US").split("-")[0].toLowerCase();
+    const candidates = voices.filter((v) => (v.lang || "").toLowerCase().startsWith(prefix));
+    if (!candidates.length) return null;
+    const score = (v) => {
+      const n = (v.name || "").toLowerCase();
+      let s = 0;
+      if (v.lang.toLowerCase() === langTag.toLowerCase()) s += 4;
+      if (n.includes("natural") || n.includes("neural")) s += 10;
+      if (n.includes("google") || n.includes("aria") || n.includes("jenny") || n.includes("neerja") || n.includes("swara") || n.includes("shruti")) s += 6;
+      if (n.includes("microsoft")) s += 2;
+      return s;
+    };
+    return candidates.sort((a, b) => score(b) - score(a))[0];
+  }
+
   function speakWithBrowserFallback(text, lang) {
     if (!window.speechSynthesis) {
       showToast("No speech engine available in this browser.", "error");
@@ -1017,11 +1036,14 @@
     const clean = stripMarkdownForSpeech(text);
     const utter = new SpeechSynthesisUtterance(clean);
     const langTagMap = { en: "en-US", hi: "hi-IN", te: "te-IN" };
-    utter.lang = langTagMap[lang] || "en-US";
+    const langTag = langTagMap[lang] || "en-US";
+    utter.lang = langTag;
+    const preferredVoice = selectBestBrowserVoice(langTag);
+    if (preferredVoice) utter.voice = preferredVoice;
     utter.rate = Math.max(0.5, Math.min(2.0, Number(state.settings.speech_speed || 1.0)));
-    utter.onstart = () => setSpeakingUI(true, "Browser Fallback");
-    utter.onend = () => setSpeakingUI(false, "Browser Fallback");
-    utter.onerror = () => setSpeakingUI(false, "Browser Fallback");
+    utter.onstart = () => setSpeakingUI(true, preferredVoice ? "Natural Voice" : "Browser Voice");
+    utter.onend = () => setSpeakingUI(false, preferredVoice ? "Natural Voice" : "Browser Voice");
+    utter.onerror = () => setSpeakingUI(false, preferredVoice ? "Natural Voice" : "Browser Voice");
     window.speechSynthesis.speak(utter);
   }
 
@@ -1104,6 +1126,35 @@
       const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
       state.mediaRecorder = recorder;
 
+      // Capture live browser speech recognition alongside recording as a seamless fallback
+      state._liveTranscript = "";
+      state._speechRec = null;
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (SpeechRec) {
+        try {
+          const rec = new SpeechRec();
+          const recLangMap = { en: "en-US", hi: "hi-IN", te: "te-IN", auto: "en-US" };
+          rec.lang = recLangMap[state.settings.language] || "en-US";
+          rec.continuous = true;
+          rec.interimResults = true;
+          rec.onresult = (ev) => {
+            let text = "";
+            for (let i = 0; i < ev.results.length; i++) {
+              text += ev.results[i][0].transcript + " ";
+            }
+            state._liveTranscript = text.trim();
+            if (mode === "voice" && state._liveTranscript) {
+              $("voiceUserTranscript").textContent = state._liveTranscript;
+            }
+          };
+          rec.onerror = () => {};
+          rec.start();
+          state._speechRec = rec;
+        } catch {
+          state._speechRec = null;
+        }
+      }
+
       recorder.ondataavailable = (e) => {
         if (e.data && e.data.size > 0) state.audioChunks.push(e.data);
       };
@@ -1111,7 +1162,9 @@
       recorder.onstop = async () => {
         const usedMode = state.recordingMode;
         const cancelled = state._cancelNextRecording;
+        const fallbackTranscript = (state._liveTranscript || "").trim();
         state._cancelNextRecording = false;
+        state._liveTranscript = "";
         cleanupAudioStream();
         updateRecordingUI(null);
 
@@ -1122,7 +1175,7 @@
 
         const ext = (mimeType || "audio/webm").includes("ogg") ? "ogg" : (mimeType || "").includes("mp4") ? "m4a" : "webm";
         const blob = new Blob(state.audioChunks, { type: mimeType || "audio/webm" });
-        await transcribeAndHandle(blob, ext, usedMode);
+        await transcribeAndHandle(blob, ext, usedMode, fallbackTranscript);
       };
 
       recorder.start();
@@ -1148,6 +1201,10 @@
   }
 
   function cleanupAudioStream() {
+    if (state._speechRec) {
+      try { state._speechRec.stop(); } catch {}
+      state._speechRec = null;
+    }
     if (state.audioStream) {
       state.audioStream.getTracks().forEach((t) => t.stop());
       state.audioStream = null;
@@ -1172,28 +1229,45 @@
     }
   }
 
-  async function transcribeAndHandle(blob, ext, mode) {
-    setOrbState("thinking", "Transcribing with Whisper…");
+  async function transcribeAndHandle(blob, ext, mode, fallbackTranscript = "") {
+    setOrbState("thinking", "Transcribing…");
     if (mode === "voice") {
-      $("voiceUserTranscript").textContent = "Transcribing your speech locally…";
+      $("voiceUserTranscript").textContent = fallbackTranscript || "Transcribing your speech…";
     }
 
     const formData = new FormData();
     formData.append("audio", blob, `nova_recording.${ext}`);
     formData.append("language", state.settings.language || "auto");
 
+    let transcript = "";
+    let serverErrMsg = "";
     try {
       const res = await fetch("/api/voice/transcribe", {
         method: "POST",
+        credentials: "same-origin",
         body: formData,
       });
+      if (res.status === 401 && window.NovaAuth) {
+        window.NovaAuth.handleUnauthorized();
+        return;
+      }
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         throw new Error(data.detail || `Transcription failed (${res.status})`);
       }
+      transcript = (data.text || "").trim();
+    } catch (err) {
+      serverErrMsg = err.message;
+    }
 
-      const transcript = (data.text || "").trim();
+    // Seamless fallback to live browser transcript if server Whisper failed or returned blank
+    if (!transcript && fallbackTranscript) {
+      transcript = fallbackTranscript;
+    }
+
+    try {
       if (!transcript) {
+        if (serverErrMsg) throw new Error(serverErrMsg);
         showToast("No speech detected. Try speaking a bit closer to the microphone.", "info");
         if (mode === "voice") $("voiceUserTranscript").textContent = "No speech detected. Please try again.";
         setOrbState("idle");
@@ -1207,7 +1281,7 @@
         const input = $("chatInput");
         input.value = transcript;
         autoResizeTextarea(input);
-        await sendMessage(transcript, { fromVoice: false });
+        await sendMessage(transcript, { fromVoice: true });
         input.value = "";
         autoResizeTextarea(input);
       }

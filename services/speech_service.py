@@ -67,6 +67,87 @@ def get_gpu_info() -> dict[str, Any]:
     return {"available": False, "name": "CPU Mode", "vram_total_mb": 0, "vram_used_mb": 0, "vram_free_mb": 0}
 
 
+def _decode_audio_to_16k_mono(audio_path: Path):
+    """Decode any audio format (WebM/OGG/WAV/MP3/M4A) to 16kHz mono float32 numpy array.
+
+    Avoids faster-whisper's internal av.open(..., metadata_errors='ignore') crash on PyAV 19+.
+    """
+    import numpy as np
+
+    # Primary: PyAV without deprecated metadata_errors kwarg
+    try:
+        import av
+
+        resampler = av.AudioResampler(format="fltp", layout="mono", rate=16000)
+        chunks: list[np.ndarray] = []
+        with av.open(str(audio_path), mode="r") as container:
+            audio_streams = [s for s in container.streams if s.type == "audio"]
+            if not audio_streams:
+                raise ValueError("No audio stream found in file.")
+            stream = audio_streams[0]
+            for frame in container.decode(stream):
+                for resampled in resampler.resample(frame):
+                    arr = resampled.to_ndarray()
+                    if arr.ndim == 2:
+                        arr = arr[0]
+                    chunks.append(arr.astype(np.float32, copy=False))
+            # Flush resampler
+            for resampled in resampler.resample(None):
+                arr = resampled.to_ndarray()
+                if arr.ndim == 2:
+                    arr = arr[0]
+                chunks.append(arr.astype(np.float32, copy=False))
+        if chunks:
+            return np.concatenate(chunks)
+    except Exception:
+        pass
+
+    # Fallback: ffmpeg CLI -> 16kHz mono f32le PCM (checks PATH + common WinGet path)
+    import shutil
+
+    ffmpeg_bin = shutil.which("ffmpeg")
+    if not ffmpeg_bin:
+        candidates = list(Path.home().glob("AppData/Local/Microsoft/WinGet/Packages/Gyan.FFmpeg*/**/ffmpeg.exe"))
+        if candidates:
+            ffmpeg_bin = str(candidates[0])
+    if ffmpeg_bin:
+        proc = subprocess.run(
+            [
+                ffmpeg_bin,
+                "-nostdin",
+                "-threads",
+                "0",
+                "-i",
+                str(audio_path),
+                "-f",
+                "f32le",
+                "-ac",
+                "1",
+                "-ar",
+                "16000",
+                "-",
+            ],
+            capture_output=True,
+            timeout=30,
+            check=False,
+        )
+        if proc.returncode == 0 and proc.stdout:
+            return np.frombuffer(proc.stdout, dtype=np.float32).copy()
+
+    # Final fallback: soundfile (great for WAV/FLAC/OGG)
+    import soundfile as sf
+
+    data, sample_rate = sf.read(str(audio_path), dtype="float32", always_2d=False)
+    if data.ndim > 1:
+        data = data.mean(axis=1)
+    if sample_rate != 16000 and len(data) > 0:
+        new_len = int(round(len(data) * 16000.0 / sample_rate))
+        old_idx = np.linspace(0, len(data) - 1, num=len(data))
+        new_idx = np.linspace(0, len(data) - 1, num=new_len)
+        data = np.interp(new_idx, old_idx, data).astype(np.float32)
+    return data.astype(np.float32, copy=False)
+
+
 class SpeechService:
     """Lazy-loading local Whisper STT engine (prefers faster-whisper on CUDA/CPU)."""
 
@@ -176,13 +257,47 @@ class SpeechService:
 
         if self._engine == "faster-whisper":
             try:
+                audio_input = _decode_audio_to_16k_mono(audio_path)
+            except Exception as decode_err:
+                raise SpeechServiceError(
+                    f"Could not decode uploaded audio: {decode_err}",
+                    status_code=400,
+                    code="audio_decode_failed",
+                ) from decode_err
+
+            def _run_faster(use_vad: bool):
                 segments, info = self._model.transcribe(
-                    str(audio_path),
+                    audio_input,
                     language=lang_hint,
-                    vad_filter=True,
-                    vad_parameters={"min_silence_duration_ms": 400},
+                    vad_filter=use_vad,
+                    vad_parameters={"min_silence_duration_ms": 400} if use_vad else None,
                     beam_size=3,
                 )
+                return list(segments), info
+
+            try:
+                try:
+                    segments, info = _run_faster(use_vad=True)
+                except Exception as first_err:
+                    err_text = str(first_err).lower()
+                    # Runtime CUDA DLL error (e.g. cublas64_12.dll / cudnn missing on Windows)
+                    if self._loaded_device == "cuda" and (
+                        "cublas" in err_text or "cudnn" in err_text or "cuda" in err_text or "library" in err_text
+                    ):
+                        from faster_whisper import WhisperModel
+
+                        with self._lock:
+                            self._model = WhisperModel(
+                                self._loaded_model_name or settings.WHISPER_MODEL,
+                                device="cpu",
+                                compute_type="int8",
+                            )
+                            self._loaded_device = "cpu"
+                        segments, info = _run_faster(use_vad=False)
+                    else:
+                        # Retry once without VAD filter (handles short clips or missing onnxruntime VAD)
+                        segments, info = _run_faster(use_vad=False)
+
                 text = " ".join(seg.text.strip() for seg in segments if seg.text.strip()).strip()
                 detected_lang = getattr(info, "language", lang_hint or "en") or "en"
                 prob = float(getattr(info, "language_probability", 1.0) or 0.0)

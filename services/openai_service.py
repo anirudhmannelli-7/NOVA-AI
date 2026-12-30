@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 import time
 from typing import Any, AsyncIterator, Optional
 
@@ -220,6 +221,70 @@ class OpenAIService:
                 status_code=502,
                 code="openai_network_error",
             ) from exc
+
+    async def transcribe(self, audio_path: Path, language: Optional[str] = "auto") -> dict[str, Any]:
+        """Transcribe audio via Groq (whisper-large-v3-turbo) or OpenAI (whisper-1) Whisper API."""
+        if not self.configured:
+            raise OpenAIServiceError(
+                "Cloud transcription API key is not configured.",
+                status_code=503,
+                code="openai_not_configured",
+            )
+
+        is_groq = "groq.com" in self.base_url.lower()
+        stt_model = "whisper-large-v3-turbo" if is_groq else "whisper-1"
+        url = f"{self.base_url}/audio/transcriptions"
+        mime_map = {
+            ".webm": "audio/webm",
+            ".ogg": "audio/ogg",
+            ".wav": "audio/wav",
+            ".mp3": "audio/mpeg",
+            ".m4a": "audio/mp4",
+            ".mp4": "audio/mp4",
+            ".flac": "audio/flac",
+        }
+        ext = audio_path.suffix.lower()
+        content_type = mime_map.get(ext, "audio/webm")
+        headers = {"Authorization": f"Bearer {settings.OPENAI_API_KEY}"}
+        form_data: dict[str, str] = {"model": stt_model}
+        if language and language in ("en", "hi", "te"):
+            form_data["language"] = language
+
+        started = time.perf_counter()
+        try:
+            audio_bytes = audio_path.read_bytes()
+            files = {"file": (audio_path.name, audio_bytes, content_type)}
+            async with httpx.AsyncClient(timeout=settings.OPENAI_TIMEOUT_SECONDS) as client:
+                response = await client.post(url, headers=headers, data=form_data, files=files)
+        except httpx.TimeoutException as exc:
+            raise OpenAIServiceError(
+                "Audio transcription timed out. Please try a shorter recording.",
+                status_code=504,
+                code="stt_timeout",
+            ) from exc
+        except httpx.HTTPError as exc:
+            raise OpenAIServiceError(
+                f"Network error during cloud transcription: {exc}",
+                status_code=502,
+                code="stt_network_error",
+            ) from exc
+
+        if response.status_code >= 400:
+            raise self._friendly_http_error(response.status_code, response.text)
+
+        data = response.json()
+        duration = round(time.perf_counter() - started, 2)
+        detected_lang = (
+            data.get("language")
+            or (language if language in ("en", "hi", "te") else "en")
+        )
+        return {
+            "text": (data.get("text") or "").strip(),
+            "language": str(detected_lang),
+            "language_probability": 0.95,
+            "duration_seconds": float(data.get("duration") or duration),
+            "engine": f"{'groq' if is_groq else 'openai'}:{stt_model}",
+        }
 
 
 openai_service = OpenAIService()

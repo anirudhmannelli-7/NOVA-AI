@@ -865,7 +865,23 @@ async def api_voice_transcribe(
         if total_bytes == 0:
             raise HTTPException(status_code=400, detail="Uploaded audio file is empty.")
 
-        result = await speech_service.transcribe(temp_path, language=language)
+        # Use cloud Whisper (Groq whisper-large-v3-turbo / OpenAI whisper-1) on cloud deployments
+        # or whenever local faster-whisper is unavailable or fails.
+        local_available = speech_service.status().get("available", False)
+        prefer_cloud = _get_active_provider() == "openai" and openai_service.configured and not local_available
+
+        if prefer_cloud:
+            result = await openai_service.transcribe(temp_path, language=language)
+        else:
+            try:
+                result = await speech_service.transcribe(temp_path, language=language)
+            except SpeechServiceError:
+                if openai_service.configured:
+                    logger.warning("Local Whisper failed; falling back to cloud Whisper transcription.")
+                    result = await openai_service.transcribe(temp_path, language=language)
+                else:
+                    raise
+
         return TranscribeResponse(**result)
     finally:
         await audio.close()
