@@ -9,7 +9,7 @@ ThemeMode = Literal["glossy", "midnight", "nebula", "obsidian"]
 
 
 class ChatRequest(BaseModel):
-    message: str = Field(..., min_length=1, max_length=12000, description="User prompt text")
+    message: str = Field(..., min_length=1, max_length=28000, description="User prompt text")
     chat_id: Optional[str] = Field(default=None, max_length=64, description="Existing conversation ID")
     model: Optional[str] = Field(default=None, max_length=128, description="Ollama model name")
     language: LanguageCode = Field(default="auto", description="Preferred response language")

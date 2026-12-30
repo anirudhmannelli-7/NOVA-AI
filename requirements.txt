@@ -15,6 +15,9 @@ python-dotenv>=1.0.1,<2.0.0
 numpy>=1.26.0
 soundfile>=0.12.1
 
+# Document Upload & PDF Text Extraction
+pypdf>=5.0.0
+
 # Local Speech-to-Text (Whisper)
 # faster-whisper uses CTranslate2 and is 3-4x faster with lower VRAM than openai-whisper.
 faster-whisper>=1.0.3

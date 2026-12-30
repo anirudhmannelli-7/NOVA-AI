@@ -32,6 +32,11 @@ from models.schemas import (
     SpeakRequest,
     TranscribeResponse,
 )
+from services.document_service import (
+    DocumentServiceError,
+    MAX_DOCUMENT_BYTES,
+    extract_document,
+)
 from services.ollama_service import OllamaServiceError, ollama_service
 from services.openai_service import OpenAIServiceError, openai_service
 from services.speech_service import SpeechServiceError, get_gpu_info, speech_service
@@ -125,6 +130,14 @@ async def tts_error_handler(_request, exc: TTSServiceError):
 
 @app.exception_handler(AuthServiceError)
 async def auth_error_handler(_request, exc: AuthServiceError):
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"error": exc.code, "detail": exc.message},
+    )
+
+
+@app.exception_handler(DocumentServiceError)
+async def document_error_handler(_request, exc: DocumentServiceError):
     return JSONResponse(
         status_code=exc.status_code,
         content={"error": exc.code, "detail": exc.message},
@@ -833,6 +846,34 @@ async def api_clear_history(
 ) -> dict[str, Any]:
     count = await db.clear_all_conversations(user_id=_user_scope(user))
     return {"cleared": True, "deleted_count": count}
+
+
+# ---------- Document Upload Endpoint ----------
+
+@app.post("/api/documents/upload")
+async def api_upload_document(
+    file: UploadFile = File(...),
+    _user: Optional[dict[str, Any]] = Depends(require_user),
+) -> dict[str, Any]:
+    """Extract readable text from PDF, DOCX, TXT, MD, CSV, JSON, or code files."""
+    chunks: list[bytes] = []
+    total = 0
+    try:
+        while True:
+            chunk = await file.read(1024 * 256)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > MAX_DOCUMENT_BYTES:
+                raise DocumentServiceError(
+                    f"Document exceeds maximum size of {MAX_DOCUMENT_BYTES // (1024 * 1024)} MB.",
+                    status_code=413,
+                    code="document_too_large",
+                )
+            chunks.append(chunk)
+        return extract_document(file.filename or "document.txt", b"".join(chunks))
+    finally:
+        await file.close()
 
 
 # ---------- Voice Endpoints ----------

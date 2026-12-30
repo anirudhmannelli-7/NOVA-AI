@@ -789,9 +789,75 @@
   }
 
   // ---------- Sending & Streaming Messages ----------
+  async function handleDocumentUpload(file) {
+    if (!file) return;
+    const btn = $("uploadDocBtn");
+    btn.classList.add("uploading");
+    btn.disabled = true;
+    showToast(`Reading ${file.name}…`, "info", 2400);
+
+    const formData = new FormData();
+    formData.append("file", file);
+
+    try {
+      const res = await fetch("/api/documents/upload", {
+        method: "POST",
+        credentials: "same-origin",
+        body: formData,
+      });
+      if (res.status === 401 && window.NovaAuth) {
+        window.NovaAuth.handleUnauthorized();
+        return;
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.detail || `Upload failed (${res.status})`);
+      }
+
+      state.attachedDocument = data;
+      $("attachedDocType").textContent = data.file_type || "DOC";
+      $("attachedDocName").textContent = data.filename;
+      const kb = (data.size_bytes / 1024).toFixed(1);
+      const trimNote = data.truncated ? " • trimmed to fit context" : "";
+      $("attachedDocInfo").textContent = `${kb} KB • ${data.char_count.toLocaleString()} chars extracted${trimNote}`;
+      $("attachedDocBar").classList.remove("hidden");
+      showToast(`Attached ${data.filename} — ask anything or hit Send to summarize!`, "success", 3600);
+      $("chatInput").focus();
+    } catch (err) {
+      showToast(err.message, "error", 4500);
+    } finally {
+      btn.classList.remove("uploading");
+      btn.disabled = false;
+      $("documentFileInput").value = "";
+    }
+  }
+
+  function clearAttachedDocument() {
+    state.attachedDocument = null;
+    const bar = $("attachedDocBar");
+    if (bar) bar.classList.add("hidden");
+    const input = $("documentFileInput");
+    if (input) input.value = "";
+  }
+
   async function sendMessage(text, options = {}) {
-    const clean = (text || "").trim();
-    if (!clean || state.isSending) return;
+    const attachedDoc = options.fromVoice ? null : state.attachedDocument;
+    let userPrompt = (text || "").trim();
+    if (!userPrompt && attachedDoc) {
+      userPrompt = "Please summarize this document and highlight the key points.";
+    }
+    if (!userPrompt || state.isSending) return;
+
+    const displayContent = attachedDoc
+      ? `📎 ${attachedDoc.filename}\n\n${userPrompt}`
+      : userPrompt;
+    const messageForApi = attachedDoc
+      ? `[Attached Document: ${attachedDoc.filename} (${attachedDoc.file_type})]\n---\n${attachedDoc.content}\n---\n\nUser request: ${userPrompt}`
+      : userPrompt;
+
+    if (attachedDoc) {
+      clearAttachedDocument();
+    }
 
     state.isSending = true;
     $("sendChatBtn").disabled = true;
@@ -801,7 +867,7 @@
     const shouldSpeak = fromVoice || Boolean(state.settings.auto_speak);
 
     // Push user message locally
-    const userMsg = { role: "user", content: clean, language: state.settings.language };
+    const userMsg = { role: "user", content: displayContent, language: state.settings.language };
     state.messages.push(userMsg);
     const assistantPlaceholder = { role: "assistant", content: "", typing: true, model: state.settings.model };
     state.messages.push(assistantPlaceholder);
@@ -817,7 +883,7 @@
 
     try {
       const payload = {
-        message: clean,
+        message: messageForApi,
         chat_id: state.currentChatId,
         model: state.settings.model,
         language: state.settings.language,
@@ -1539,6 +1605,14 @@
       autoResizeTextarea(chatInput);
       sendMessage(text);
     });
+
+    // Document upload button
+    $("uploadDocBtn").addEventListener("click", () => $("documentFileInput").click());
+    $("documentFileInput").addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (file) handleDocumentUpload(file);
+    });
+    $("removeDocBtn").addEventListener("click", clearAttachedDocument);
 
     // Chat microphone
     $("chatMicBtn").addEventListener("click", () => {

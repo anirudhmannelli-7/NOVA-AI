@@ -216,6 +216,40 @@ class TestFastAPIEndpointsIfInstalled(unittest.TestCase):
             # Invalid chat ID rejected
             self.assertEqual(client.get("/api/history/bad-id").status_code, 400)
 
+            # Document upload endpoint: TXT
+            txt_resp = client.post(
+                "/api/documents/upload",
+                files={"file": ("notes.txt", b"Hello from NOVA AI document upload test!", "text/plain")},
+            )
+            self.assertEqual(txt_resp.status_code, 200)
+            self.assertEqual(txt_resp.json()["file_type"], "TXT")
+            self.assertIn("document upload test", txt_resp.json()["content"])
+
+            # Document upload endpoint: DOCX (stdlib zip+xml)
+            import io, zipfile
+            docx_buf = io.BytesIO()
+            with zipfile.ZipFile(docx_buf, "w") as zf:
+                zf.writestr(
+                    "word/document.xml",
+                    '<?xml version="1.0" encoding="UTF-8"?>'
+                    '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                    '<w:body><w:p><w:r><w:t>Hello DOCX reader!</w:t></w:r></w:p></w:body></w:document>',
+                )
+            docx_resp = client.post(
+                "/api/documents/upload",
+                files={"file": ("sample.docx", docx_buf.getvalue(), "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
+            )
+            self.assertEqual(docx_resp.status_code, 200)
+            self.assertEqual(docx_resp.json()["file_type"], "DOCX")
+            self.assertIn("Hello DOCX reader!", docx_resp.json()["content"])
+
+            # Unsupported extension rejected
+            bad_doc = client.post(
+                "/api/documents/upload",
+                files={"file": ("malware.exe", b"MZ...", "application/octet-stream")},
+            )
+            self.assertEqual(bad_doc.status_code, 400)
+
 
 class TestSupabaseAuth(unittest.TestCase):
     def test_auth_protection_and_flows(self) -> None:
