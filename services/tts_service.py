@@ -35,6 +35,18 @@ def clean_text_for_speech(text: str) -> str:
     return cleaned[: settings.MAX_TTS_CHARS]
 
 
+def _import_piper_voice():
+    """Import PiperVoice preferring the renamed piper_tts package."""
+    try:
+        from piper_tts import PiperVoice
+        from piper_tts.config import SynthesisConfig
+        return PiperVoice, SynthesisConfig
+    except ImportError:
+        from piper import PiperVoice
+        from piper.config import SynthesisConfig
+        return PiperVoice, SynthesisConfig
+
+
 class PiperTTSService:
     """Synthesizes speech locally using Piper Python bindings or the piper CLI binary."""
 
@@ -46,7 +58,7 @@ class PiperTTSService:
 
     def _has_piper_python(self) -> bool:
         try:
-            from piper import PiperVoice  # noqa: F401
+            _import_piper_voice()
             return True
         except ImportError:
             return False
@@ -146,8 +158,7 @@ class PiperTTSService:
         return self.voices_dir / installed[0]["model_path"]
 
     def _synthesize_with_python(self, text: str, model_path: Path, speed: float) -> bytes:
-        from piper import PiperVoice
-        from piper.config import SynthesisConfig
+        PiperVoice, SynthesisConfig = _import_piper_voice()
 
         voice_key = str(model_path)
         with self._lock:
