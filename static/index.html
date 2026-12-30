@@ -457,12 +457,6 @@
             <button class="lang-pill" data-lang="hi">हिन्दी</button>
             <button class="lang-pill" data-lang="te">తెలుగు</button>
           </div>
-          <button class="stop-speak-pill hidden" id="globalStopSpeakBtn" title="Stop audio playback">
-            <span class="pulse-bar"></span>
-            <span class="pulse-bar"></span>
-            <span class="pulse-bar"></span>
-            <span>Stop Speaking</span>
-          </button>
           <div class="gpu-chip" id="gpuChip" title="Local GPU status">
             <span class="chip-dot"></span>
             <span id="gpuChipText">GPU</span>
@@ -576,22 +570,12 @@
           </div>
 
           <div class="voice-controls">
-            <button class="voice-secondary-btn" id="voiceStopSpeakBtn" disabled title="Stop speaking">
-              <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
-              <span>Stop Audio</span>
-            </button>
-
             <button class="voice-mic-master" id="voiceMasterMicBtn" aria-label="Toggle voice recording">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
             </button>
-
-            <button class="voice-secondary-btn" id="voiceReplayBtn" disabled title="Replay last AI response">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
-              <span>Replay</span>
-            </button>
           </div>
 
-          <p class="voice-hint" id="voiceHintText">Tap the glowing microphone and speak in English, Hindi, or Telugu</p>
+          <p class="voice-hint" id="voiceHintText">Tap the glowing microphone once — speak and NOVA answers automatically</p>
 
           <div class="voice-transcript-grid">
             <div class="glass-card voice-caption-card">

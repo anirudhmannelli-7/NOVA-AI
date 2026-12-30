@@ -585,7 +585,6 @@
       const lastAsst = [...state.messages].reverse().find((m) => m.role === "assistant");
       if (lastAsst) {
         state.lastAssistantReply = lastAsst.content;
-        $("voiceReplayBtn").disabled = false;
       }
       renderMessages();
       renderSidebarRecent();
@@ -901,7 +900,6 @@
       assistantPlaceholder.language = state.settings.language;
 
       state.lastAssistantReply = finalText;
-      $("voiceReplayBtn").disabled = false;
       if (fromVoice) $("voiceAssistantCaption").textContent = finalText;
 
       renderMessages();
@@ -971,8 +969,6 @@
   // ---------- Local TTS (Piper) + Optional Browser Fallback ----------
   function setSpeakingUI(active, engineLabel = "Piper TTS") {
     state.isSpeaking = active;
-    $("globalStopSpeakBtn").classList.toggle("hidden", !active);
-    $("voiceStopSpeakBtn").disabled = !active;
     if (engineLabel) $("voiceEngineLabel").textContent = engineLabel;
     if (active) {
       setOrbState("speaking");
@@ -1556,11 +1552,6 @@
     $("voiceMasterMicBtn").addEventListener("click", () => {
       if (state.recordingMode === "voice") stopRecording(false);
       else startRecording("voice");
-    });
-    $("voiceStopSpeakBtn").addEventListener("click", stopSpeaking);
-    $("globalStopSpeakBtn").addEventListener("click", stopSpeaking);
-    $("voiceReplayBtn").addEventListener("click", () => {
-      if (state.lastAssistantReply) speakText(state.lastAssistantReply, state.settings.language);
     });
 
     // History search & clear

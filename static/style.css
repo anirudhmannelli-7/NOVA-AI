@@ -69,7 +69,7 @@ html, body {
   margin: 0;
   padding: 0;
   height: 100%;
-  background: var(--bg-base);
+  background: var(--bg-base) url("/static/assets/bg-wallpaper.jpg") center center / cover no-repeat fixed;
   color: var(--text-primary);
   font-family: var(--font-sans);
   font-size: 14.5px;
@@ -103,19 +103,21 @@ button, input, select, textarea {
   background: rgba(129, 140, 248, 0.45);
 }
 
-/* Ambient Background */
+/* Ambient Background + Full-Website Wallpaper Scrim */
 .ambient-bg {
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 0;
   overflow: hidden;
+  background:
+    linear-gradient(180deg, rgba(4, 6, 16, 0.42) 0%, rgba(4, 6, 16, 0.56) 55%, rgba(4, 6, 16, 0.72) 100%);
 }
 .ambient-glow {
   position: absolute;
   border-radius: 50%;
   filter: blur(110px);
-  opacity: 0.28;
+  opacity: 0.16;
   animation: drift 18s ease-in-out infinite alternate;
 }
 .ambient-glow-1 {
@@ -162,8 +164,9 @@ button, input, select, textarea {
   width: var(--sidebar-width);
   flex-shrink: 0;
   height: 100%;
-  background: rgba(7, 10, 22, 0.88);
-  backdrop-filter: blur(22px);
+  background: rgba(6, 10, 22, 0.64);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   border-right: 1px solid var(--border);
   display: flex;
   flex-direction: column;
@@ -472,8 +475,9 @@ button, input, select, textarea {
   align-items: center;
   justify-content: space-between;
   padding: 0 24px;
-  background: rgba(7, 10, 22, 0.55);
-  backdrop-filter: blur(18px);
+  background: rgba(6, 10, 22, 0.42);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--border);
   gap: 14px;
 }
