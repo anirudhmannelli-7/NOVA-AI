@@ -53,6 +53,7 @@ class Database:
                 """
                 CREATE TABLE IF NOT EXISTS conversations (
                     id TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL DEFAULT '',
                     title TEXT NOT NULL,
                     model TEXT NOT NULL,
                     language TEXT NOT NULL DEFAULT 'auto',
@@ -84,6 +85,11 @@ class Database:
                 );
                 """
             )
+            # Safe migration for existing databases created before authentication
+            cols = {row[1] for row in conn.execute("PRAGMA table_info(conversations)").fetchall()}
+            if "user_id" not in cols:
+                conn.execute("ALTER TABLE conversations ADD COLUMN user_id TEXT NOT NULL DEFAULT ''")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_conversations_user ON conversations(user_id, updated_at DESC)")
             conn.commit()
 
     async def init(self) -> None:
@@ -110,24 +116,27 @@ class Database:
         title: str = "New Conversation",
         model: Optional[str] = None,
         language: str = "auto",
+        user_id: Optional[str] = None,
     ) -> dict[str, Any]:
         conv_id = uuid.uuid4().hex
         now = _utc_now()
         chosen_model = model or settings.DEFAULT_MODEL
         clean_title = (title or "New Conversation").strip()[:120]
+        owner_id = user_id or ""
 
         def _create() -> dict[str, Any]:
             with self._connect() as conn:
                 conn.execute(
                     """
-                    INSERT INTO conversations (id, title, model, language, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?)
+                    INSERT INTO conversations (id, user_id, title, model, language, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
                     """,
-                    (conv_id, clean_title, chosen_model, language, now, now),
+                    (conv_id, owner_id, clean_title, chosen_model, language, now, now),
                 )
                 conn.commit()
             return {
                 "id": conv_id,
+                "user_id": owner_id,
                 "title": clean_title,
                 "model": chosen_model,
                 "language": language,
@@ -139,64 +148,54 @@ class Database:
 
         return await asyncio.to_thread(_create)
 
-    async def list_conversations(self, search: str = "", limit: int = 100) -> list[dict[str, Any]]:
+    async def list_conversations(
+        self,
+        search: str = "",
+        limit: int = 100,
+        user_id: Optional[str] = None,
+    ) -> list[dict[str, Any]]:
         safe_limit = max(1, min(int(limit), 500))
         query = search.strip()
 
         def _list() -> list[dict[str, Any]]:
             with self._connect() as conn:
+                where_clauses: list[str] = []
+                params: list[Any] = []
+                if user_id is not None:
+                    where_clauses.append("c.user_id = ?")
+                    params.append(user_id)
                 if query:
                     like = f"%{query}%"
-                    rows = conn.execute(
-                        """
-                        SELECT
-                            c.id,
-                            c.title,
-                            c.model,
-                            c.language,
-                            c.created_at,
-                            c.updated_at,
-                            (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count,
-                            COALESCE(
-                                (SELECT m2.content FROM messages m2
-                                 WHERE m2.conversation_id = c.id
-                                 ORDER BY m2.created_at DESC LIMIT 1),
-                                ''
-                            ) AS preview
-                        FROM conversations c
-                        WHERE c.title LIKE ?
-                           OR EXISTS (
-                               SELECT 1 FROM messages m3
-                               WHERE m3.conversation_id = c.id AND m3.content LIKE ?
-                           )
-                        ORDER BY c.updated_at DESC
-                        LIMIT ?
-                        """,
-                        (like, like, safe_limit),
-                    ).fetchall()
-                else:
-                    rows = conn.execute(
-                        """
-                        SELECT
-                            c.id,
-                            c.title,
-                            c.model,
-                            c.language,
-                            c.created_at,
-                            c.updated_at,
-                            (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count,
-                            COALESCE(
-                                (SELECT m2.content FROM messages m2
-                                 WHERE m2.conversation_id = c.id
-                                 ORDER BY m2.created_at DESC LIMIT 1),
-                                ''
-                            ) AS preview
-                        FROM conversations c
-                        ORDER BY c.updated_at DESC
-                        LIMIT ?
-                        """,
-                        (safe_limit,),
-                    ).fetchall()
+                    where_clauses.append(
+                        "(c.title LIKE ? OR EXISTS ("
+                        "SELECT 1 FROM messages m3 WHERE m3.conversation_id = c.id AND m3.content LIKE ?))"
+                    )
+                    params.extend([like, like])
+                where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
+                params.append(safe_limit)
+                rows = conn.execute(
+                    f"""
+                    SELECT
+                        c.id,
+                        c.title,
+                        c.model,
+                        c.language,
+                        c.created_at,
+                        c.updated_at,
+                        (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count,
+                        COALESCE(
+                            (SELECT m2.content FROM messages m2
+                             WHERE m2.conversation_id = c.id
+                             ORDER BY m2.created_at DESC LIMIT 1),
+                            ''
+                        ) AS preview
+                    FROM conversations c
+                    {where_sql}
+                    ORDER BY c.updated_at DESC
+                    LIMIT ?
+                    """,
+                    tuple(params),
+                ).fetchall()
 
                 items: list[dict[str, Any]] = []
                 for row in rows:
@@ -208,13 +207,23 @@ class Database:
 
         return await asyncio.to_thread(_list)
 
-    async def get_conversation(self, chat_id: str) -> Optional[dict[str, Any]]:
+    async def get_conversation(
+        self,
+        chat_id: str,
+        user_id: Optional[str] = None,
+    ) -> Optional[dict[str, Any]]:
         def _get() -> Optional[dict[str, Any]]:
             with self._connect() as conn:
-                conv = conn.execute(
-                    "SELECT id, title, model, language, created_at, updated_at FROM conversations WHERE id = ?",
-                    (chat_id,),
-                ).fetchone()
+                if user_id is not None:
+                    conv = conn.execute(
+                        "SELECT id, user_id, title, model, language, created_at, updated_at FROM conversations WHERE id = ? AND user_id = ?",
+                        (chat_id, user_id),
+                    ).fetchone()
+                else:
+                    conv = conn.execute(
+                        "SELECT id, user_id, title, model, language, created_at, updated_at FROM conversations WHERE id = ?",
+                        (chat_id,),
+                    ).fetchone()
                 if not conv:
                     return None
                 msgs = conn.execute(
@@ -232,40 +241,64 @@ class Database:
 
         return await asyncio.to_thread(_get)
 
-    async def rename_conversation(self, chat_id: str, title: str) -> Optional[dict[str, Any]]:
+    async def rename_conversation(
+        self,
+        chat_id: str,
+        title: str,
+        user_id: Optional[str] = None,
+    ) -> Optional[dict[str, Any]]:
         clean_title = title.strip()[:120]
         now = _utc_now()
 
         def _rename() -> Optional[dict[str, Any]]:
             with self._connect() as conn:
-                cur = conn.execute(
-                    "UPDATE conversations SET title = ?, updated_at = ? WHERE id = ?",
-                    (clean_title, now, chat_id),
-                )
+                if user_id is not None:
+                    cur = conn.execute(
+                        "UPDATE conversations SET title = ?, updated_at = ? WHERE id = ? AND user_id = ?",
+                        (clean_title, now, chat_id, user_id),
+                    )
+                else:
+                    cur = conn.execute(
+                        "UPDATE conversations SET title = ?, updated_at = ? WHERE id = ?",
+                        (clean_title, now, chat_id),
+                    )
                 conn.commit()
                 if cur.rowcount == 0:
                     return None
                 row = conn.execute(
-                    "SELECT id, title, model, language, created_at, updated_at FROM conversations WHERE id = ?",
+                    "SELECT id, user_id, title, model, language, created_at, updated_at FROM conversations WHERE id = ?",
                     (chat_id,),
                 ).fetchone()
                 return dict(row) if row else None
 
         return await asyncio.to_thread(_rename)
 
-    async def delete_conversation(self, chat_id: str) -> bool:
+    async def delete_conversation(
+        self,
+        chat_id: str,
+        user_id: Optional[str] = None,
+    ) -> bool:
         def _delete() -> bool:
             with self._connect() as conn:
-                cur = conn.execute("DELETE FROM conversations WHERE id = ?", (chat_id,))
+                if user_id is not None:
+                    cur = conn.execute(
+                        "DELETE FROM conversations WHERE id = ? AND user_id = ?",
+                        (chat_id, user_id),
+                    )
+                else:
+                    cur = conn.execute("DELETE FROM conversations WHERE id = ?", (chat_id,))
                 conn.commit()
                 return cur.rowcount > 0
 
         return await asyncio.to_thread(_delete)
 
-    async def clear_all_conversations(self) -> int:
+    async def clear_all_conversations(self, user_id: Optional[str] = None) -> int:
         def _clear() -> int:
             with self._connect() as conn:
-                cur = conn.execute("DELETE FROM conversations")
+                if user_id is not None:
+                    cur = conn.execute("DELETE FROM conversations WHERE user_id = ?", (user_id,))
+                else:
+                    cur = conn.execute("DELETE FROM conversations")
                 conn.commit()
                 return cur.rowcount
 

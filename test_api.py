@@ -12,6 +12,8 @@ from unittest.mock import AsyncMock, patch
 # Isolate test database before importing app modules
 _TEMP_DB = Path(tempfile.gettempdir()) / "nova_ai_test_suite.db"
 os.environ["NOVA_DB_PATH"] = str(_TEMP_DB)
+# Legacy CRUD tests run in offline bypass mode; TestSupabaseAuth tests enforced auth explicitly
+os.environ["AUTH_REQUIRED"] = "false"
 
 from config import settings  # noqa: E402
 from database import Database  # noqa: E402
@@ -213,6 +215,120 @@ class TestFastAPIEndpointsIfInstalled(unittest.TestCase):
 
             # Invalid chat ID rejected
             self.assertEqual(client.get("/api/history/bad-id").status_code, 400)
+
+
+class TestSupabaseAuth(unittest.TestCase):
+    def test_auth_protection_and_flows(self) -> None:
+        try:
+            from fastapi.testclient import TestClient
+            import main
+            from config import settings as app_settings
+        except ImportError:
+            self.skipTest("fastapi / httpx not installed in this Python environment yet")
+
+        # Temporarily enable Supabase auth enforcement with mocked Supabase REST responses
+        orig_url = app_settings.SUPABASE_URL
+        orig_key = app_settings.SUPABASE_ANON_KEY
+        orig_req = app_settings.AUTH_REQUIRED
+
+        app_settings.SUPABASE_URL = "https://example-project.supabase.co"
+        app_settings.SUPABASE_ANON_KEY = "test-anon-placeholder-key"
+        app_settings.AUTH_REQUIRED = "true"
+
+        fake_user = {
+            "id": "user-123",
+            "email": "nova.tester@example.com",
+            "full_name": "Nova Tester",
+            "avatar_url": "",
+            "provider": "email",
+            "email_verified": True,
+            "created_at": "2026-12-30T00:00:00Z",
+        }
+
+        try:
+            with TestClient(main.app) as client:
+                # 1. Public auth pages load
+                for route in ("/", "/login", "/signup", "/forgot-password", "/reset-password"):
+                    resp = client.get(route)
+                    self.assertEqual(resp.status_code, 200, f"Route {route} failed")
+                    self.assertIn("authPortal", resp.text)
+
+                # 2. Public config never exposes SUPABASE_ANON_KEY
+                cfg = client.get("/api/auth/config")
+                self.assertEqual(cfg.status_code, 200)
+                self.assertTrue(cfg.json()["configured"])
+                self.assertTrue(cfg.json()["auth_required"])
+                self.assertNotIn("test-anon-placeholder-key", cfg.text)
+
+                # 3. Protected routes block unauthenticated visitors (401)
+                self.assertEqual(client.get("/api/auth/me").status_code, 401)
+                self.assertEqual(client.get("/api/history").status_code, 401)
+                self.assertEqual(client.post("/api/chat", json={"message": "hi"}).status_code, 401)
+
+                # 4. Signup validation
+                bad_signup = client.post(
+                    "/api/auth/signup",
+                    json={
+                        "full_name": "Test",
+                        "email": "not-an-email",
+                        "password": "Password123!",
+                        "confirm_password": "Password123!",
+                        "accepted_terms": True,
+                    },
+                )
+                self.assertEqual(bad_signup.status_code, 422)
+
+                # 5. Google OAuth redirect URL points to Supabase authorize endpoint
+                oauth = client.get("/api/auth/oauth/google", follow_redirects=False)
+                self.assertEqual(oauth.status_code, 302)
+                self.assertIn("https://example-project.supabase.co/auth/v1/authorize", oauth.headers["location"])
+                self.assertIn("provider=google", oauth.headers["location"])
+
+                # 6. Mocked login sets HttpOnly cookie & unlocks protected routes
+                mock_login = {
+                    "user": fake_user,
+                    "access_token": "fake-access-token-123456",
+                    "refresh_token": "fake-refresh-token-123456",
+                    "expires_in": 3600,
+                }
+                with (
+                    patch.object(main.auth_service, "login", new=AsyncMock(return_value=mock_login)),
+                    patch.object(main.auth_service, "get_user", new=AsyncMock(return_value=fake_user)),
+                ):
+                    login_resp = client.post(
+                        "/api/auth/login",
+                        json={"email": "nova.tester@example.com", "password": "Password123!", "remember_me": True},
+                    )
+                    self.assertEqual(login_resp.status_code, 200)
+                    self.assertTrue(login_resp.json()["authenticated"])
+                    self.assertIn("nova_access_token", login_resp.cookies)
+
+                    me = client.get("/api/auth/me")
+                    self.assertEqual(me.status_code, 200)
+                    self.assertEqual(me.json()["user"]["email"], "nova.tester@example.com")
+
+                    # Per-user history works while authenticated
+                    hist = client.get("/api/history")
+                    self.assertEqual(hist.status_code, 200)
+
+                # 7. Forgot password returns non-enumerating success message
+                with patch.object(main.auth_service, "send_password_reset", new=AsyncMock(return_value=None)):
+                    forgot = client.post("/api/auth/forgot-password", json={"email": "nova.tester@example.com"})
+                    self.assertEqual(forgot.status_code, 200)
+                    self.assertTrue(forgot.json()["sent"])
+
+                # 8. Logout clears session cookies
+                with patch.object(main.auth_service, "logout", new=AsyncMock(return_value=None)):
+                    logout_resp = client.post("/api/auth/logout")
+                    self.assertEqual(logout_resp.status_code, 200)
+                    self.assertFalse(logout_resp.json()["authenticated"])
+
+                # After logout, protected routes are blocked again
+                self.assertEqual(client.get("/api/history").status_code, 401)
+        finally:
+            app_settings.SUPABASE_URL = orig_url
+            app_settings.SUPABASE_ANON_KEY = orig_key
+            app_settings.AUTH_REQUIRED = orig_req
 
 
 if __name__ == "__main__":

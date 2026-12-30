@@ -93,3 +93,80 @@ class SettingsUpdateRequest(BaseModel):
     auto_speak: Optional[bool] = None
     temperature: Optional[float] = Field(default=None, ge=0.0, le=1.5)
     browser_tts_fallback: Optional[bool] = None
+
+
+# ---------- Authentication Schemas ----------
+
+def _validate_email_format(value: str) -> str:
+    cleaned = value.strip().lower()
+    if "@" not in cleaned or "." not in cleaned.split("@")[-1] or " " in cleaned:
+        raise ValueError("Please enter a valid email address.")
+    return cleaned
+
+
+class SignupRequest(BaseModel):
+    full_name: str = Field(..., min_length=2, max_length=120)
+    email: str = Field(..., min_length=5, max_length=254)
+    password: str = Field(..., min_length=8, max_length=128)
+    confirm_password: str = Field(..., min_length=8, max_length=128)
+    accepted_terms: bool = Field(default=False)
+
+    @field_validator("full_name")
+    @classmethod
+    def clean_name(cls, value: str) -> str:
+        cleaned = " ".join(value.strip().split())
+        if len(cleaned) < 2:
+            raise ValueError("Please enter your full name (at least 2 characters).")
+        return cleaned
+
+    @field_validator("email")
+    @classmethod
+    def clean_email(cls, value: str) -> str:
+        return _validate_email_format(value)
+
+    @field_validator("accepted_terms")
+    @classmethod
+    def require_terms(cls, value: bool) -> bool:
+        if not value:
+            raise ValueError("Please accept the Terms and Conditions to create an account.")
+        return value
+
+    def model_post_init(self, __context) -> None:
+        if self.password != self.confirm_password:
+            raise ValueError("Passwords do not match.")
+
+
+class LoginRequest(BaseModel):
+    email: str = Field(..., min_length=5, max_length=254)
+    password: str = Field(..., min_length=1, max_length=128)
+    remember_me: bool = Field(default=True)
+
+    @field_validator("email")
+    @classmethod
+    def clean_email(cls, value: str) -> str:
+        return _validate_email_format(value)
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: str = Field(..., min_length=5, max_length=254)
+
+    @field_validator("email")
+    @classmethod
+    def clean_email(cls, value: str) -> str:
+        return _validate_email_format(value)
+
+
+class ResetPasswordRequest(BaseModel):
+    access_token: str = Field(..., min_length=10, max_length=4096)
+    new_password: str = Field(..., min_length=8, max_length=128)
+    confirm_password: str = Field(..., min_length=8, max_length=128)
+
+    def model_post_init(self, __context) -> None:
+        if self.new_password != self.confirm_password:
+            raise ValueError("Passwords do not match.")
+
+
+class SessionTokenRequest(BaseModel):
+    access_token: str = Field(..., min_length=10, max_length=4096)
+    refresh_token: Optional[str] = Field(default=None, max_length=4096)
+    remember_me: bool = Field(default=True)

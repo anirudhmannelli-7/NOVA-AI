@@ -89,9 +89,14 @@
 
   async function apiJson(url, options = {}) {
     const res = await fetch(url, {
+      credentials: "same-origin",
       headers: { "Content-Type": "application/json", ...(options.headers || {}) },
       ...options,
     });
+    if (res.status === 401 && window.NovaAuth) {
+      window.NovaAuth.handleUnauthorized();
+      throw new Error("Please sign in to continue.");
+    }
     const text = await res.text();
     let data = null;
     try {
@@ -822,9 +827,15 @@
 
       const res = await fetch("/api/chat/stream", {
         method: "POST",
+        credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
+
+      if (res.status === 401 && window.NovaAuth) {
+        window.NovaAuth.handleUnauthorized();
+        throw new Error("Your session expired. Please sign in again.");
+      }
 
       if (!res.ok || !res.body) {
         const errBody = await res.json().catch(() => ({}));
@@ -1437,13 +1448,45 @@
   }
 
   // ---------- Init ----------
-  async function init() {
-    bindEvents();
+  let dashboardBooted = false;
+  let healthIntervalId = null;
+
+  async function bootDashboard() {
+    if (!dashboardBooted) {
+      dashboardBooted = true;
+      bindEvents();
+    }
     await loadSettings();
     await Promise.all([refreshHealth(), loadHistory(), loadModelsAndVoices()]);
     startWaveformLoop();
-    // Periodic lightweight health refresh
-    setInterval(refreshHealth, 30000);
+    if (!healthIntervalId) {
+      healthIntervalId = setInterval(refreshHealth, 30000);
+    }
+  }
+
+  function resetDashboardOnLogout() {
+    stopSpeaking();
+    state.currentChatId = null;
+    state.conversations = [];
+    state.messages = [];
+    state.lastAssistantReply = "";
+    renderMessages();
+    renderSidebarRecent();
+    if (healthIntervalId) {
+      clearInterval(healthIntervalId);
+      healthIntervalId = null;
+    }
+  }
+
+  async function init() {
+    if (window.NovaAuth) {
+      await window.NovaAuth.init({
+        onAuthenticated: () => bootDashboard(),
+        onLoggedOut: () => resetDashboardOnLogout(),
+      });
+    } else {
+      await bootDashboard();
+    }
   }
 
   document.addEventListener("DOMContentLoaded", init);

@@ -173,6 +173,36 @@ Interactive API docs (Swagger UI):
 
 ---
 
+## Optional: Supabase Authentication Setup (Login, Sign Up, Forgot Password & Google OAuth)
+
+NOVA AI includes a complete **Opening / Authentication Portal** powered by **Supabase Auth** (`HttpOnly` cookies, session persistence, protected dashboard routes, per-user SQLite chat isolation, password recovery, and Google OAuth).
+
+1. Create a free project at https://supabase.com.
+2. Go to **Project Settings → API** and copy:
+   - **Project URL** → `SUPABASE_URL`
+   - **anon public key** → `SUPABASE_ANON_KEY` *(never use the `service_role` key here)*
+3. Add them to your local `.env` file **or** Render Environment Variables:
+   - `SUPABASE_URL` = `https://YOUR_PROJECT_REF.supabase.co`
+   - `SUPABASE_ANON_KEY` = `your_supabase_anon_key`
+   - `AUTH_REQUIRED` = `true`
+   - `AUTH_GOOGLE_ENABLED` = `true`
+4. In Supabase Dashboard → **Authentication → URL Configuration**:
+   - **Site URL:** `https://nova-ai-ohi3.onrender.com` *(or `http://127.0.0.1:8000` for local dev)*
+   - **Redirect URLs** (add all you use):
+     - `http://127.0.0.1:8000/`
+     - `http://127.0.0.1:8000/login`
+     - `http://127.0.0.1:8000/reset-password`
+     - `https://nova-ai-ohi3.onrender.com/`
+     - `https://nova-ai-ohi3.onrender.com/login`
+     - `https://nova-ai-ohi3.onrender.com/reset-password`
+5. *(Optional)* Enable **Google OAuth**:
+   - In Supabase Dashboard → **Authentication → Providers → Google**, toggle **Enabled** and enter your Google Cloud OAuth Client ID & Secret.
+   - Add your Supabase callback URL (`https://YOUR_PROJECT_REF.supabase.co/auth/v1/callback`) to Google Cloud Console's **Authorized redirect URIs**.
+
+> **Offline Local Dev Bypass:** To run NOVA AI purely offline without Supabase login, set `AUTH_REQUIRED=false` in your local `.env`.
+
+---
+
 ## Optional Environment Variables
 
 | Variable | Default | Purpose |

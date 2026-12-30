@@ -70,6 +70,20 @@ class Settings:
     OPENAI_MODEL: str = os.getenv("OPENAI_MODEL", "gpt-4o-mini").strip()
     OPENAI_TIMEOUT_SECONDS: float = _env_float("OPENAI_TIMEOUT", 60.0)
 
+    # Supabase Authentication (keys MUST come from env vars; never exposed in frontend code)
+    SUPABASE_URL: str = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
+    SUPABASE_ANON_KEY: str = os.getenv("SUPABASE_ANON_KEY", "").strip()
+    SUPABASE_TIMEOUT_SECONDS: float = _env_float("SUPABASE_TIMEOUT", 20.0)
+    # "true" = always require Supabase login for protected APIs
+    # "false" = bypass auth gate (for pure local offline testing)
+    # "auto" = require auth whenever Supabase env vars are configured
+    AUTH_REQUIRED: str = os.getenv("AUTH_REQUIRED", "true").strip().lower()
+    # Set to "true" on HTTPS deployments (auto-detected per request as well)
+    AUTH_COOKIE_SECURE: str = os.getenv("AUTH_COOKIE_SECURE", "auto").strip().lower()
+    AUTH_GOOGLE_ENABLED: bool = os.getenv("AUTH_GOOGLE_ENABLED", "true").strip().lower() in ("1", "true", "yes")
+    AUTH_ACCESS_COOKIE: str = "nova_access_token"
+    AUTH_REFRESH_COOKIE: str = "nova_refresh_token"
+
     # SQLite Database
     DATABASE_PATH: Path = Path(os.getenv("NOVA_DB_PATH", str(DATA_DIR / "nova_ai.db")))
 
